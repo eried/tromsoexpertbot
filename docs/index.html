@@ -146,7 +146,7 @@ body.day .foot a:hover, body.day .sound:hover { color: rgb(22 32 42 / .8); }
 <script>
 const STATUS_URL = "https://check.ried.no/";
 const WEATHER_URL = "https://check.ried.no/weather.json";
-const POLL_MS = 60 * 1000;
+const POLL_MS = 30 * 1000;
 const WATER = 0.2, WL = 1 - WATER;
 
 // Intensity levels, one notch calmer than the photos look: faint is a soft green patch low in the north-east
@@ -514,7 +514,20 @@ function agoText() {
   if (!polled && !override) return "checking…";
   if (!live.ok) return "status unavailable, retrying";
   const m = Math.max(0, Math.round((Date.now() / 1000 - live.ts) / 60));
-  return m === 0 ? "checked just now" : m === 1 ? "checked 1 min ago" : `checked ${m} min ago`;
+  const checked = m === 0 ? "checked just now" : m === 1 ? "checked 1 min ago" : `checked ${m} min ago`;
+  const seen = lastSeenText();
+  return seen ? `${checked} · aurora last seen ${seen}` : checked;
+}
+// When the cameras last saw aurora, in Tromsø time: "today 23:42", "yesterday 23:42", "29 Nov 23:42".
+// Hidden while they are seeing it right now, and once it is more than a week old.
+function lastSeenText() {
+  const ts = live.weather?.last_seen, age = Date.now() / 1000 - ts;
+  if (!ts || age < 180 || age > 7 * 86400) return "";
+  const fmt = (o) => new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Oslo", ...o });
+  const day = (t) => fmt({ year: "numeric", month: "2-digit", day: "2-digit" }).format(t);
+  const d = new Date(ts * 1000), time = fmt({ hour: "2-digit", minute: "2-digit" }).format(d);
+  const label = day(d) === day(Date.now()) ? "today" : day(d) === day(Date.now() - 86400e3) ? "yesterday" : fmt({ day: "numeric", month: "short" }).format(d);
+  return `${label} ${time}`;
 }
 function weatherText() {
   const wx = SKY[live.sky], w = live.weather;
